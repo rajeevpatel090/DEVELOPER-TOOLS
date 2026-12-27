@@ -14,9 +14,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.api import health
+from backend.api import auth, health, projects
 from backend.config import get_settings
-from backend.db.session import dispose_engine, init_engine, wait_for_database
+from backend.db import models as _models  # noqa: F401
+from backend.db.base import Base
+from backend.db.session import dispose_engine, get_engine, init_engine, wait_for_database
 from backend.errors import AppError, register_error_handlers
 from backend.logging_config import configure_logging, request_id_var
 
@@ -31,6 +33,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings.ensure_dirs()
     init_engine(settings)
     await wait_for_database()
+    async with get_engine().begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     logger.info("PayParakh started (env=%s).", settings.app_env)
     try:
         yield
@@ -89,6 +93,8 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(projects.router)
 
     assets_dir = STATIC_DIR / "assets"
     if assets_dir.is_dir():

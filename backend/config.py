@@ -88,9 +88,21 @@ class Settings(BaseSettings):
 
     allow_local_targets: bool = Field(default=False)
     outbound_timeout_seconds: float = Field(default=10.0, ge=1.0, le=30.0)
+    max_response_bytes: int = Field(default=65_536, ge=1024, le=1_048_576)
+
+    # Auth, sessions & encryption at rest (M2)
+    secret_encryption_key: str | None = Field(default=None)
+    cookie_secure: bool | None = Field(default=None)
+    session_ttl_days: int = Field(default=14, ge=1, le=90)
+    session_cookie_name: str = Field(default="pp_session")
+    csrf_cookie_name: str = Field(default="pp_csrf")
+    login_rate_limit_attempts: int = Field(default=10, ge=1, le=100)
+    login_rate_limit_ip_attempts: int = Field(default=30, ge=1, le=500)
+    login_rate_limit_window_seconds: int = Field(default=900, ge=10, le=3600)
 
     google_client_id: str | None = Field(default=None)
     google_client_secret: str | None = Field(default=None)
+    google_redirect_uri: str | None = Field(default=None)
 
     llm_provider: str | None = Field(default=None)
     llm_api_key: str | None = Field(default=None)

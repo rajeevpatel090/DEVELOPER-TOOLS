@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import context
 from backend.config import get_settings
+from backend.db import models as _models  # noqa: F401
 from backend.db.base import Base
 
 config = context.config

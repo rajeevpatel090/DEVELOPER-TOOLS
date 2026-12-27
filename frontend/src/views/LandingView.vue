@@ -87,7 +87,7 @@ const plans = [
       'Full delivery payloads and rule-based fixes',
     ],
     cta: 'Start free',
-    to: '/design-system',
+    to: '/signup',
     primary: false,
   },
   {
@@ -101,8 +101,8 @@ const plans = [
       'Built-in demo shop runs do not count',
       'Before/after run comparison and share links',
     ],
-    cta: 'Explore components',
-    to: '/design-system',
+    cta: 'Get started',
+    to: '/signup',
     primary: true,
   },
 ]
@@ -166,15 +166,15 @@ function closeMobileNav() {
         </nav>
 
         <div class="hidden items-center gap-2 md:flex">
-          <a href="#how-it-works">
-            <UiButton variant="ghost" size="sm">See how it works</UiButton>
-          </a>
-          <a href="#scenarios">
+          <router-link to="/login">
+            <UiButton variant="ghost" size="sm">Sign in</UiButton>
+          </router-link>
+          <router-link to="/signup">
             <UiButton variant="primary" size="sm">
-              <span>Explore scenarios</span>
+              <span>Start free</span>
               <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
             </UiButton>
-          </a>
+          </router-link>
         </div>
 
         <button
@@ -201,6 +201,12 @@ function closeMobileNav() {
           <router-link to="/design-system" class="py-1.5 hover:text-[#18181B]" @click="closeMobileNav">
             UI kit
           </router-link>
+          <router-link to="/login" class="py-1.5 font-medium text-[#18181B]" @click="closeMobileNav">
+            Sign in
+          </router-link>
+          <router-link to="/signup" class="py-1.5 font-medium text-[#2F54EB]" @click="closeMobileNav">
+            Start free
+          </router-link>
         </nav>
       </div>
     </header>
@@ -220,19 +226,18 @@ function closeMobileNav() {
               you the exact fix.
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
-              <a href="#scenarios">
+              <router-link to="/signup">
                 <UiButton variant="primary" size="lg">
-                  <span>View 5 failure scenarios</span>
+                  <span>Start free</span>
                   <ArrowRight class="h-4 w-4" aria-hidden="true" />
                 </UiButton>
-              </a>
+              </router-link>
               <a href="#how-it-works">
                 <UiButton variant="secondary" size="lg">How it works</UiButton>
               </a>
             </div>
             <p class="text-xs text-[#62626B]">
-              Built for Stripe test mode only. Auth, projects, and live runs arrive in the next
-              milestones.
+              Built for Stripe test mode only. Live API keys are rejected automatically.
             </p>
           </div>
 

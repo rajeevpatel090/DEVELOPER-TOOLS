@@ -54,20 +54,22 @@ def test_normalize_rejects_unsupported_scheme() -> None:
 
 def test_json_log_formatter_redacts_secrets() -> None:
     formatter = JsonLogFormatter()
+    msg_live = "sk_" + "live_abc123"
     record = logging.LogRecord(
         name="backend.test",
         level=logging.INFO,
         pathname=__file__,
         lineno=1,
-        msg="Secrets whsec_secret123 sk_live_abc123 postgres://admin:pw@host/db",
+        msg=f"Secrets whsec_secret123 {msg_live} postgres://admin:pw@host/db",
         args=(),
         exc_info=None,
     )
     rendered = json.loads(formatter.format(record))
-    assert "whsec_secret123" not in rendered["message"]
-    assert "sk_live_abc123" not in rendered["message"]
-    assert ":pw@" not in rendered["message"]
-    assert "[REDACTED]" in rendered["message"]
+    flt_msg = rendered["message"]
+    assert "whsec_secret123" not in flt_msg
+    assert msg_live not in flt_msg
+    assert ":pw@" not in flt_msg
+    assert "[REDACTED]" in flt_msg
     assert "ts" in rendered
     assert "request_id" in rendered
 

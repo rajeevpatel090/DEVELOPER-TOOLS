@@ -1,0 +1,146 @@
+import type {
+  AuthResponse,
+  ConnectionTestResult,
+  DomainVerifyResult,
+  PaginatedProjects,
+  Project,
+  ProjectPayload,
+} from '@/types/api'
+
+export class ApiError extends Error {
+  status: number
+  code: string
+
+  constructor(message: string, status: number, code = 'http_error') {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+let inMemoryCsrfToken = ''
+
+export function setCsrfToken(token: string) {
+  inMemoryCsrfToken = token
+}
+
+function readCookie(name: string): string {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+function getCsrfToken(): string {
+  return inMemoryCsrfToken || readCookie('pp_csrf')
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  }
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    const csrf = getCsrfToken()
+    if (csrf) {
+      headers['X-CSRF-Token'] = csrf
+    }
+  }
+
+  const response = await fetch(path, {
+    ...init,
+    method,
+    headers,
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`
+    let code = 'http_error'
+    try {
+      const body = await response.json()
+      if (body?.error?.message) {
+        message = String(body.error.message)
+        code = String(body.error.code ?? code)
+      }
+    } catch {
+      // Keep status fallback message.
+    }
+    throw new ApiError(message, response.status, code)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+  return (await response.json()) as T
+}
+
+export const api = {
+  providers(): Promise<{ google_auth_enabled: boolean }> {
+    return request('/api/auth/providers')
+  },
+  signup(payload: { name: string; email: string; password: string }): Promise<AuthResponse> {
+    return request<AuthResponse>('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  login(payload: { email: string; password: string }): Promise<AuthResponse> {
+    return request<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  me(): Promise<AuthResponse> {
+    return request<AuthResponse>('/api/auth/me')
+  },
+  logout(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
+  },
+  listProjects(params: { page?: number; page_size?: number; q?: string } = {}): Promise<PaginatedProjects> {
+    const query = new URLSearchParams()
+    if (params.page) query.set('page', String(params.page))
+    if (params.page_size) query.set('page_size', String(params.page_size))
+    if (params.q?.trim()) query.set('q', params.q.trim())
+    return request<PaginatedProjects>(`/api/projects?${query.toString()}`)
+  },
+  createProject(payload: ProjectPayload): Promise<Project> {
+    return request<Project>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  updateProject(id: string, payload: Partial<ProjectPayload>): Promise<Project> {
+    return request<Project>(`/api/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  deleteProject(id: string): Promise<void> {
+    return request<void>(`/api/projects/${id}`, { method: 'DELETE' })
+  },
+  testConnectionPreview(payload: {
+    check_url: string
+    check_token: string
+  }): Promise<ConnectionTestResult> {
+    return request<ConnectionTestResult>('/api/projects/test-connection-preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  testConnection(id: string): Promise<ConnectionTestResult> {
+    return request<ConnectionTestResult>(`/api/projects/${id}/test-connection`, {
+      method: 'POST',
+    })
+  },
+  verifyDomain(id: string): Promise<DomainVerifyResult> {
+    return request<DomainVerifyResult>(`/api/projects/${id}/verify-domain`, {
+      method: 'POST',
+    })
+  },
+  rotateVerifyToken(id: string): Promise<Project> {
+    return request<Project>(`/api/projects/${id}/rotate-verify-token`, {
+      method: 'POST',
+    })
+  },
+}
