@@ -51,6 +51,12 @@ const router = createRouter({
           component: () => import('@/views/NewProjectWizardView.vue'),
           meta: { title: 'New project', requiresAuth: true },
         },
+        {
+          path: 'demo-shop',
+          name: 'demo-shop',
+          component: () => import('@/views/DemoShopView.vue'),
+          meta: { title: 'Demo shop', requiresAuth: true },
+        },
       ],
     },
     {

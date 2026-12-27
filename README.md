@@ -20,6 +20,19 @@ See [PROJECT.md](PROJECT.md) for the full specification and milestone plan.
 - Domain ownership check: verifies exact token at `https://{domain}/.well-known/paychaos-verify.txt` via SSRF-safe DNS-pinned client (HTTPS only, blocks private/loopback/link-local/metadata IPs, no redirects, 10s timeout, response cap).
 - 3-step New Project Wizard (`/app/projects/new`) with live **Test connection** check for the contract: `GET {check_url}?payment_intent={id}` with header `X-PayChaos-Token` → `{"orders": number, "status": "paid|refunded|none"}`.
 
+### Milestone 3 — Chaos engine and demo shop
+- Built-in Demo Shop inside the same app at `/demo-shop/webhook` and `/demo-shop/check` with `buggy` and `fixed` modes (`fixed` verifies raw-body HMAC-SHA256 `Stripe-Signature` + 300s tolerance, inserts `event_id` into `demo_processed_events` with a DB `UNIQUE` constraint, and handles out-of-order refunds).
+- Every new user automatically gets a ready, pre-verified **Demo shop** project on signup (and Google OAuth signup).
+- Stripe-format event builder for `payment_intent.succeeded` and `charge.refunded` signed with `Stripe-Signature: t=<unix>,v1=<hex>`.
+- All 5 scenarios with deterministic pass rules:
+  1. Same event 5 times → exactly 1 order
+  2. Refund arrives before success → final status `refunded`
+  3. 10 parallel deliveries → exactly 1 order
+  4. First delivery delayed, then retried → exactly 1 order
+  5. Wrong signature and old timestamp → `4xx` response, `0` orders
+- Async runner saves every delivery (`deliveries` table) and finding (`findings` table), computes `score = round(passed / total * 100)`, blocks unverified external domains, marks `running` runs as `interrupted` on restart, and enforces strict SSRF protection (`safe_request`: HTTPS public hosts only, DNS IP pinning, no redirects, 10s timeout, response size cap).
+- Interactive `/app/demo-shop` page to switch between `buggy` and `fixed` mode and run all 5 scenarios live.
+
 ## One-command local run
 
 ```bash

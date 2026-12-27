@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.chaos.demo_service import ensure_demo_project_for_user
 from backend.config import get_settings
 from backend.db.models import User, UserSession
 from backend.db.session import get_db
@@ -127,6 +128,7 @@ async def signup(
     db.add(user)
     await db.commit()
     await db.refresh(user)
+    await ensure_demo_project_for_user(db, user.id)
 
     raw_token, csrf_token = await _create_session_for_user(db, request, user)
     _set_auth_cookies(response, request, raw_session_token=raw_token, csrf_token=csrf_token)
@@ -319,6 +321,7 @@ async def google_callback(
         db.add(user)
         await db.commit()
         await db.refresh(user)
+        await ensure_demo_project_for_user(db, user.id)
     elif not user.google_sub:
         user.google_sub = sub
         await db.commit()

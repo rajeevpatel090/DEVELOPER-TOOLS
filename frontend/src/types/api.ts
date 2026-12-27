@@ -61,3 +61,52 @@ export interface DomainVerifyResult {
   message: string
   project: Project
 }
+
+export interface DemoOrder {
+  id: string
+  payment_intent_id: string
+  status: string
+  amount_cents: number
+  created_at: string
+}
+
+export interface DemoShopStatus {
+  project_id: string
+  mode: 'buggy' | 'fixed'
+  webhook_url: string
+  check_url: string
+  order_count: number
+  orders: DemoOrder[]
+}
+
+export interface RunFinding {
+  id: string
+  scenario_key: string
+  title: string
+  pass_rule: string
+  passed: boolean
+  reason: string
+  orders_observed: number | null
+  status_observed: string | null
+  duration_ms: number
+  suggested_fix_code: string
+}
+
+export interface RunSummary {
+  id: string
+  project_id: string
+  project_name: string
+  project_is_demo: boolean
+  mode_snapshot: string | null
+  status: string
+  selected_scenarios: string[]
+  passed_count: number
+  total_count: number
+  score: number | null
+  started_at: string
+  finished_at: string | null
+}
+
+export interface RunDetail extends RunSummary {
+  findings: RunFinding[]
+}

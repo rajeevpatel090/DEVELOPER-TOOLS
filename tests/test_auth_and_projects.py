@@ -122,10 +122,12 @@ async def test_two_users_cannot_see_each_others_projects(app_instance) -> None:
             assert decrypt_secret(row.webhook_secret_encrypted) == raw_secret
             assert decrypt_secret(row.check_token_encrypted) == raw_token
 
-        # User B sees empty list and 404 on every action against User A's project
+        # User B sees only their own auto-provisioned Demo shop project, never Alice's
         list_b = await client_b.get("/api/projects")
         assert list_b.status_code == 200
-        assert list_b.json()["total"] == 0
+        items_b = list_b.json()["items"]
+        assert all(item["id"] != proj["id"] for item in items_b)
+        assert all(item["is_demo"] is True for item in items_b)
 
         pid = proj["id"]
         assert (await client_b.get(f"/api/projects/{pid}")).status_code == 404

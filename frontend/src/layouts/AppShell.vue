@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  FlaskConical,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -22,6 +23,7 @@ const mobileOpen = ref(false)
 const navItems = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/app/projects', label: 'Projects', icon: FolderKanban, exact: false },
+  { to: '/app/demo-shop', label: 'Demo shop', icon: FlaskConical, exact: false },
 ]
 
 function isActive(to: string, exact: boolean): boolean {

@@ -1,17 +1,21 @@
-"""SQLAlchemy 2 ORM models for users, server-side sessions, and projects."""
+"""SQLAlchemy 2 ORM models for auth, projects, demo shop, runs, deliveries, and findings."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -110,3 +114,155 @@ class Project(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="projects")
+    runs: Mapped[list[ChaosRun]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class DemoShopConfig(Base):
+    __tablename__ = "demo_shop_configs"
+    __table_args__ = (Index("ix_demo_shop_configs_user_id", "user_id", unique=True),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="buggy")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class DemoOrder(Base):
+    __tablename__ = "demo_orders"
+    __table_args__ = (
+        Index("ix_demo_orders_ns_pi", "namespace", "payment_intent_id"),
+        Index("ix_demo_orders_namespace", "namespace"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    namespace: Mapped[str] = mapped_column(String(80), nullable=False)
+    payment_intent_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="paid")
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_event_created: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class DemoProcessedEvent(Base):
+    """Stores processed Stripe event IDs with a database UNIQUE constraint."""
+
+    __tablename__ = "demo_processed_events"
+    __table_args__ = (
+        UniqueConstraint("namespace", "event_id", name="uq_demo_processed_ns_event"),
+        Index("ix_demo_processed_events_namespace", "namespace"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    namespace: Mapped[str] = mapped_column(String(80), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChaosRun(Base):
+    __tablename__ = "runs"
+    __table_args__ = (
+        Index("ix_runs_user_id", "user_id"),
+        Index("ix_runs_project_id", "project_id"),
+        Index("ix_runs_status", "status"),
+        Index("ix_runs_user_created_at", "user_id", "created_at"),
+        Index("ix_runs_project_created_at", "project_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    mode_snapshot: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="running")
+    selected_scenarios: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    passed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="runs")
+    deliveries: Mapped[list[Delivery]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="Delivery.created_at",
+    )
+    findings: Mapped[list[Finding]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="Finding.created_at",
+    )
+
+
+class Delivery(Base):
+    __tablename__ = "deliveries"
+    __table_args__ = (
+        Index("ix_deliveries_run_id", "run_id"),
+        Index("ix_deliveries_scenario_key", "scenario_key"),
+        Index("ix_deliveries_created_at", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False
+    )
+    scenario_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempt_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    label: Mapped[str] = mapped_column(String(140), nullable=False)
+    event_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    request_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    request_headers: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
+    request_body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    response_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    response_body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped[ChaosRun] = relationship(back_populates="deliveries")
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+    __table_args__ = (
+        Index("ix_findings_run_id", "run_id"),
+        Index("ix_findings_scenario_key", "scenario_key"),
+        Index("ix_findings_passed", "passed"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False
+    )
+    scenario_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(140), nullable=False)
+    pass_rule: Mapped[str] = mapped_column(String(200), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    suggested_fix_code: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    orders_observed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status_observed: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped[ChaosRun] = relationship(back_populates="findings")

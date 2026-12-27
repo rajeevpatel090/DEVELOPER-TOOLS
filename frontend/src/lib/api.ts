@@ -1,10 +1,13 @@
 import type {
   AuthResponse,
   ConnectionTestResult,
+  DemoShopStatus,
   DomainVerifyResult,
   PaginatedProjects,
   Project,
   ProjectPayload,
+  RunDetail,
+  RunSummary,
 } from '@/types/api'
 
 export class ApiError extends Error {
@@ -142,5 +145,26 @@ export const api = {
     return request<Project>(`/api/projects/${id}/rotate-verify-token`, {
       method: 'POST',
     })
+  },
+  demoShopStatus(): Promise<DemoShopStatus> {
+    return request<DemoShopStatus>('/api/demo-shop')
+  },
+  setDemoShopMode(mode: 'buggy' | 'fixed'): Promise<{ mode: 'buggy' | 'fixed' }> {
+    return request('/api/demo-shop/mode', {
+      method: 'PATCH',
+      body: JSON.stringify({ mode }),
+    })
+  },
+  resetDemoShop(): Promise<{ reset: boolean }> {
+    return request('/api/demo-shop/reset', { method: 'POST' })
+  },
+  startRun(projectId: string, scenarioKeys?: string[]): Promise<RunSummary> {
+    return request<RunSummary>('/api/runs', {
+      method: 'POST',
+      body: JSON.stringify({ project_id: projectId, scenario_keys: scenarioKeys }),
+    })
+  },
+  getRun(runId: string): Promise<RunDetail> {
+    return request<RunDetail>(`/api/runs/${runId}`)
   },
 }
