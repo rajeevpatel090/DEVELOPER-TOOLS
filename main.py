@@ -1,10 +1,16 @@
-"""Embarko and production entrypoint: serves FastAPI on 0.0.0.0:$PORT."""
+"""Embarko and production entrypoint.
+
+Exports ``app`` at module scope so Railpack/uvicorn (``uvicorn main:app``)
+works directly, and also runs uvicorn on ``0.0.0.0:$PORT`` when invoked as a script.
+"""
 
 from __future__ import annotations
 
 import os
 
 import uvicorn
+
+from backend.main import app  # noqa: F401  (required by `uvicorn main:app`)
 
 
 def main() -> None:

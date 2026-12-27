@@ -1,4 +1,5 @@
 {
   "$schema": "https://embarko.ai/schema/embarko.json",
-  "database": "postgres"
+  "appId": "cmy5mgrlo3rkehbli5vumta1t",
+  "lock": false
 }
