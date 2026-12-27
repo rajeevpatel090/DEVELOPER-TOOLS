@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: payparakh-postgres
+    environment:
+      POSTGRES_USER: payparakh
+      POSTGRES_PASSWORD: payparakh_dev_password
+      POSTGRES_DB: payparakh
+    ports:
+      - "5432:5432"
+    volumes:
+      - payparakh_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payparakh -d payparakh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  payparakh_pgdata:

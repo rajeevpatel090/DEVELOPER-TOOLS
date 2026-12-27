@@ -1,0 +1,1 @@
+"""PayParakh backend package."""
