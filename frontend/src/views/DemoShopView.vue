@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Play, RotateCcw } from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -9,6 +10,7 @@ import { useToast } from '@/composables/useToast'
 import { api } from '@/lib/api'
 import type { DemoShopStatus, RunDetail } from '@/types/api'
 
+const router = useRouter()
 const toast = useToast()
 const loading = ref(true)
 const error = ref('')
@@ -70,13 +72,7 @@ async function runSuite() {
   latestRun.value = null
   try {
     const summary = await api.startRun(shop.value.project_id)
-    let detail = await api.getRun(summary.id)
-    for (let i = 0; i < 40 && detail.status === 'running'; i++) {
-      await new Promise((r) => window.setTimeout(r, 150))
-      detail = await api.getRun(summary.id)
-    }
-    latestRun.value = detail
-    await load()
+    await router.push(`/app/runs/${summary.id}`)
   } catch (err) {
     toast.push({
       variant: 'fail',

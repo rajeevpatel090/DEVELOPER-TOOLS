@@ -1,13 +1,18 @@
 import type {
   AuthResponse,
   ConnectionTestResult,
+  DashboardData,
   DemoShopStatus,
   DomainVerifyResult,
   PaginatedProjects,
+  PaginatedRuns,
   Project,
   ProjectPayload,
+  RunComparison,
   RunDetail,
   RunSummary,
+  ScenarioInfo,
+  SharedReport,
 } from '@/types/api'
 
 export class ApiError extends Error {
@@ -158,6 +163,19 @@ export const api = {
   resetDemoShop(): Promise<{ reset: boolean }> {
     return request('/api/demo-shop/reset', { method: 'POST' })
   },
+  scenarios(): Promise<ScenarioInfo[]> {
+    return request<ScenarioInfo[]>('/api/runs/scenarios')
+  },
+  dashboard(): Promise<DashboardData> {
+    return request<DashboardData>('/api/runs/dashboard')
+  },
+  listRuns(params: { page?: number; page_size?: number; project_id?: string } = {}): Promise<PaginatedRuns> {
+    const query = new URLSearchParams()
+    if (params.page) query.set('page', String(params.page))
+    if (params.page_size) query.set('page_size', String(params.page_size))
+    if (params.project_id) query.set('project_id', params.project_id)
+    return request<PaginatedRuns>(`/api/runs?${query.toString()}`)
+  },
   startRun(projectId: string, scenarioKeys?: string[]): Promise<RunSummary> {
     return request<RunSummary>('/api/runs', {
       method: 'POST',
@@ -166,5 +184,22 @@ export const api = {
   },
   getRun(runId: string): Promise<RunDetail> {
     return request<RunDetail>(`/api/runs/${runId}`)
+  },
+  compareRuns(base: string, target: string): Promise<RunComparison> {
+    return request<RunComparison>(
+      `/api/runs/compare?base=${encodeURIComponent(base)}&target=${encodeURIComponent(target)}`,
+    )
+  },
+  setShareEnabled(
+    runId: string,
+    enabled: boolean,
+  ): Promise<{ share_enabled: boolean; share_token: string | null; share_path: string | null }> {
+    return request(`/api/runs/${runId}/share`, {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    })
+  },
+  getSharedReport(token: string): Promise<SharedReport> {
+    return request<SharedReport>(`/api/share/${encodeURIComponent(token)}`)
   },
 }

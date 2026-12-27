@@ -29,6 +29,12 @@ const router = createRouter({
       meta: { title: 'Create account', guestOnly: true },
     },
     {
+      path: '/share/:token',
+      name: 'shared-report',
+      component: () => import('@/views/SharedReportView.vue'),
+      meta: { title: 'Shared report' },
+    },
+    {
       path: '/app',
       component: () => import('@/layouts/AppShell.vue'),
       meta: { requiresAuth: true },
@@ -38,6 +44,30 @@ const router = createRouter({
           name: 'dashboard',
           component: () => import('@/views/DashboardHomeView.vue'),
           meta: { title: 'Dashboard', requiresAuth: true },
+        },
+        {
+          path: 'runs',
+          name: 'runs',
+          component: () => import('@/views/RunsListView.vue'),
+          meta: { title: 'Runs', requiresAuth: true },
+        },
+        {
+          path: 'runs/new',
+          name: 'run-new',
+          component: () => import('@/views/RunSetupView.vue'),
+          meta: { title: 'Run chaos', requiresAuth: true },
+        },
+        {
+          path: 'runs/compare',
+          name: 'run-compare',
+          component: () => import('@/views/RunCompareView.vue'),
+          meta: { title: 'Compare runs', requiresAuth: true },
+        },
+        {
+          path: 'runs/:id',
+          name: 'run-detail',
+          component: () => import('@/views/RunDetailView.vue'),
+          meta: { title: 'Run report', requiresAuth: true },
         },
         {
           path: 'projects',

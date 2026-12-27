@@ -8,7 +8,6 @@ import time
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-
 from sqlalchemy import select
 
 from backend.chaos.runner import mark_interrupted_runs_on_startup

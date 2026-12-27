@@ -79,6 +79,30 @@ export interface DemoShopStatus {
   orders: DemoOrder[]
 }
 
+export interface ScenarioInfo {
+  key: string
+  title: string
+  pass_rule: string
+  description: string
+}
+
+export interface RunDelivery {
+  id: string
+  scenario_key: string
+  attempt_index: number
+  label: string
+  event_id: string | null
+  event_type: string
+  request_url: string
+  request_headers: Record<string, string>
+  request_body: string
+  response_status: number | null
+  response_body: string
+  latency_ms: number | null
+  error: string | null
+  created_at: string
+}
+
 export interface RunFinding {
   id: string
   scenario_key: string
@@ -86,10 +110,12 @@ export interface RunFinding {
   pass_rule: string
   passed: boolean
   reason: string
+  evidence: Record<string, unknown>
   orders_observed: number | null
   status_observed: string | null
   duration_ms: number
   suggested_fix_code: string
+  created_at?: string
 }
 
 export interface RunSummary {
@@ -103,10 +129,91 @@ export interface RunSummary {
   passed_count: number
   total_count: number
   score: number | null
+  share_enabled: boolean
+  share_token: string | null
+  error_message?: string | null
   started_at: string
   finished_at: string | null
+  created_at?: string
 }
 
 export interface RunDetail extends RunSummary {
   findings: RunFinding[]
+  deliveries: RunDelivery[]
+}
+
+export interface PaginatedRuns {
+  items: RunSummary[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface DashboardData {
+  projects_count: number
+  verified_count: number
+  total_runs: number
+  demo_project_id: string
+  plan: string
+  recent_runs: RunSummary[]
+  score_trend: Array<{
+    run_id: string
+    score: number
+    mode_snapshot: string | null
+    created_at: string
+  }>
+}
+
+export interface RunComparison {
+  base: RunSummary
+  target: RunSummary
+  score_delta: number | null
+  scenarios: Array<{
+    scenario_key: string
+    title: string
+    pass_rule: string
+    base_passed: boolean | null
+    target_passed: boolean | null
+    base_orders: number | null
+    target_orders: number | null
+    base_status: string | null
+    target_status: string | null
+    base_reason: string | null
+    target_reason: string | null
+  }>
+}
+
+export interface SharedReport {
+  project_name: string
+  project_is_demo: boolean
+  mode_snapshot: string | null
+  status: string
+  score: number | null
+  passed_count: number
+  total_count: number
+  started_at: string
+  finished_at: string | null
+  findings: Array<{
+    scenario_key: string
+    title: string
+    pass_rule: string
+    passed: boolean
+    reason: string
+    evidence: Record<string, unknown>
+    suggested_fix_code: string
+    orders_observed: number | null
+    status_observed: string | null
+    duration_ms: number
+  }>
+  deliveries: Array<{
+    scenario_key: string
+    attempt_index: number
+    label: string
+    event_type: string
+    request_headers: Record<string, string>
+    response_status: number | null
+    latency_ms: number | null
+    error: string | null
+  }>
 }
