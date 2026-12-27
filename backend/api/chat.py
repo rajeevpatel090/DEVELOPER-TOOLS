@@ -22,6 +22,7 @@ from backend.deps import AuthContext, client_ip_from_request, get_optional_auth
 from backend.errors import AppError
 from backend.logging_config import redact_secrets
 from backend.rate_limit import SlidingWindowRateLimiter
+from backend.security import constant_time_equals
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -105,11 +106,18 @@ async def get_chat_history(
 
 @router.delete("/history")
 async def clear_chat_history(
+    request: Request,
     auth: AuthContext | None = Depends(get_optional_auth),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     if auth is None:
         return {"cleared": True}
+    if not constant_time_equals(request.headers.get("x-csrf-token"), auth.session.csrf_token):
+        raise AppError(
+            code="csrf_invalid",
+            message="Missing or invalid CSRF token.",
+            status_code=403,
+        )
     await db.execute(delete(ChatMessage).where(ChatMessage.user_id == auth.user.id))
     await db.commit()
     return {"cleared": True}
@@ -123,6 +131,14 @@ async def stream_chat(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     settings = get_settings()
+    if auth is not None and not constant_time_equals(
+        request.headers.get("x-csrf-token"), auth.session.csrf_token
+    ):
+        raise AppError(
+            code="csrf_invalid",
+            message="Missing or invalid CSRF token.",
+            status_code=403,
+        )
     user_message = payload.message.strip()
     if len(user_message) > settings.chat_max_message_chars:
         raise AppError(

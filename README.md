@@ -1,37 +1,51 @@
 # PayParakh
 
-Find where your payments break before your customers do. PayParakh tests how an app handles bad Stripe webhook delivery (duplicated, reordered, parallel, delayed, badly signed), checks the resulting state, gives a resilience score, and suggests fixes.
+**Find where your payments break before your customers do.**
 
-See [PROJECT.md](PROJECT.md) for the full specification and milestone plan.
+PayParakh sends signed Stripe test webhook events (duplicated, out-of-order, parallel, delayed, badly signed, and stale), inspects the target app's resulting order state, scores resilience from 0 to 100, and suggests concrete fixes.
 
-## Completed milestones
+See [PROJECT.md](PROJECT.md) for the full specification, [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for the M6 security audit, and [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for the 2-minute demo walkthrough.
 
-### Milestone 1 — Foundation, design system, landing page
-- Folder structure: `backend/`, `frontend/`, `tests/`, `alembic/`, and one-command local runner `run_local.py`.
-- FastAPI app with `/api/health`, environment-driven settings (`DATABASE_URL` → `postgresql+asyncpg://` with SSL preserved and pool capped at `<= 3`), structured JSON logging with secret redaction, single JSON error format (`{"error": {"code", "message", "details"}}`), gzip, immutable hashed asset caching, and SPA fallback serving `backend/static/`.
-- 10 reusable Vue 3 + TypeScript (strict) design system components under `frontend/src/components/ui/`: `UiButton`, `UiInput`, `UiSelect`, `UiCard`, `UiTable`, `UiBadge`, `UiModal`, `UiToast`, `UiSkeleton`, `UiEmptyState` (preview at `/design-system`).
-- Landing page with headline *"Find where your payments break before your customers do"*, interactive HTML/CSS demo timeline (1 payment → 5 orders, **Apply fix** toggle → 1 order), How it works, 5 failure scenarios, Free & Pro pricing, FAQ, and light footer.
+## Architecture
 
-### Milestone 2 — Auth and projects
-- Signup, login, logout with **Argon2id** password hashing (`argon2-cffi`), DB-backed server sessions (`sessions` table storing SHA-256 token hashes), `HttpOnly`, `Secure` (on HTTPS/production), `SameSite=Lax` cookies, session-bound `X-CSRF-Token` + `Origin` protection, and sliding-window login rate limiting (`429` with `Retry-After`).
-- Optional Google OAuth (`/api/auth/google/login` & `/callback`) — hidden in the UI and returns `404` unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
-- Route guards and authenticated app shell (`AppShell.vue` with desktop sidebar and mobile drawer down to 360px).
-- Projects CRUD (`/api/projects`) with strict per-user isolation, paginated lists + search, **Fernet encryption at rest** for `check_token` and `webhook_secret` (only masked previews returned to the browser), and live Stripe key rejection (`sk_live_`, `rk_live_`).
-- Domain ownership check: verifies exact token at `https://{domain}/.well-known/paychaos-verify.txt` via SSRF-safe DNS-pinned client (HTTPS only, blocks private/loopback/link-local/metadata IPs, no redirects, 10s timeout, response cap).
-- 3-step New Project Wizard (`/app/projects/new`) with live **Test connection** check for the contract: `GET {check_url}?payment_intent={id}` with header `X-PayChaos-Token` → `{"orders": number, "status": "paid|refunded|none"}`.
+```mermaid
+flowchart LR
+  Browser["Vue 3 + TypeScript SPA\n(self-hosted IBM Plex)"]
+  API["FastAPI Single Process\n(main.py on 0.0.0.0:$PORT)"]
+  DB[("PostgreSQL (asyncpg, pool <= 3)\nor local SQLite under DATA_DIR")]
+  Demo["Built-in Demo Shop\n(/demo-shop/webhook & /check)"]
+  Ext["Verified External Target\n(HTTPS + DNS-pinned SSRF guard)"]
+  Stripe["Stripe Test Billing API\n(Checkout, Portal, Webhook)"]
+  LLM["Optional LLM Provider\n(streaming SSE, redacted)"]
 
-### Milestone 3 — Chaos engine and demo shop
-- Built-in Demo Shop inside the same app at `/demo-shop/webhook` and `/demo-shop/check` with `buggy` and `fixed` modes (`fixed` verifies raw-body HMAC-SHA256 `Stripe-Signature` + 300s tolerance, inserts `event_id` into `demo_processed_events` with a DB `UNIQUE` constraint, and handles out-of-order refunds).
-- Every new user automatically gets a ready, pre-verified **Demo shop** project on signup (and Google OAuth signup).
-- Stripe-format event builder for `payment_intent.succeeded` and `charge.refunded` signed with `Stripe-Signature: t=<unix>,v1=<hex>`.
-- All 5 scenarios with deterministic pass rules:
-  1. Same event 5 times → exactly 1 order
-  2. Refund arrives before success → final status `refunded`
-  3. 10 parallel deliveries → exactly 1 order
-  4. First delivery delayed, then retried → exactly 1 order
-  5. Wrong signature and old timestamp → `4xx` response, `0` orders
-- Async runner saves every delivery (`deliveries` table) and finding (`findings` table), computes `score = round(passed / total * 100)`, blocks unverified external domains, marks `running` runs as `interrupted` on restart, and enforces strict SSRF protection (`safe_request`: HTTPS public hosts only, DNS IP pinning, no redirects, 10s timeout, response size cap).
-- Interactive `/app/demo-shop` page to switch between `buggy` and `fixed` mode and run all 5 scenarios live.
+  Browser <-->|REST + SSE + HttpOnly Cookie + CSRF| API
+  API <--> DB
+  API <-->|ASGITransport| Demo
+  API -->|HMAC-SHA256 signed POST| Ext
+  API <--> Stripe
+  API -->|Optional stream| LLM
+```
+
+## Milestones completed
+
+- **M1 — Foundation, design system, landing page:** `backend/`, `frontend/`, `tests/`, `run_local.py`, `/api/health`, structured JSON logs, single JSON error envelope, Alembic migrations, 10 reusable Vue UI primitives, and landing page with interactive **Apply fix** demo timeline.
+- **M2 — Auth and projects:** Argon2id passwords, DB-backed sessions (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS/prod), `X-CSRF-Token` + `Origin` checks, login rate limiting, optional Google OAuth (hidden when unset), desktop sidebar / mobile drawer app shell, Projects CRUD with Fernet-encrypted secrets, live key rejection (`sk_live_`, `rk_live_`), SSRF-safe DNS-pinned outbound client, domain verification (`/.well-known/paychaos-verify.txt`), and 3-step New Project Wizard with **Test connection**.
+- **M3 — Chaos engine and demo shop:** Built-in `/demo-shop` (`buggy` vs `fixed` mode with DB `UNIQUE` event ID constraint), auto-provisioned Demo shop project per user, authentic Stripe `t=<unix>,v1=<hex>` signing, 5 failure scenarios with pass rules, async runner persisting every delivery and finding, and restart recovery (`running` → `interrupted`).
+- **M4 — Live runs, reports, dashboard:** Run setup (`/app/runs/new`), live **SSE** run timeline with polling fallback (`/app/runs/:id`) where duplicate orders turn red immediately, payload/response inspector, rule-based suggested fix code with copy button, before/after run comparison (`/app/runs/compare`), toggleable read-only share links (`/share/:token`), and Dashboard with HTML/CSS score trend chart.
+- **M5 — Stripe billing and AI assistant:** Free (1 project, 20 runs/mo) vs Pro (10 projects, 500 runs/mo) quotas (demo runs never count), Stripe test Checkout & Portal, idempotent + out-of-order-safe `/api/billing/webhook`, and global streaming AI assistant (`ChatDrawer.vue`) with Stop button, sanitised markdown + code copy button, per-user history, run context + **"Why did this fail?"**, prompt-injection delimiters, secret redaction, and hourly rate limits.
+- **M6 — Hardening, speed, docs:** CSRF enforcement on authenticated chat endpoints, `Permissions-Policy` + HSTS headers, security audit, 20-user load test, architecture diagram, and 2-minute demo script.
+
+## Performance snapshot (M6 load test)
+
+Tested against a single `python main.py` process (20 concurrent users × 5 requests across `/api/health`, `/`, and `/api/runs/scenarios`):
+
+- **Total requests:** 100
+- **Errors:** 0 (0.0%)
+- **Total duration:** 0.53 s
+- **Throughput:** 190.3 req/s
+- **Latency:** p50 `77.5 ms`, p95 `208.2 ms`, max `294.5 ms`
+
+Frontend production bundle (`backend/static/`): `index.js` `50.31 kB` gzip, `index.css` `6.49 kB` gzip, all routes lazy-loaded, self-hosted Latin **IBM Plex Sans** & **IBM Plex Mono**.
 
 ## One-command local run
 
@@ -39,21 +53,32 @@ See [PROJECT.md](PROJECT.md) for the full specification and milestone plan.
 python run_local.py
 ```
 
-Pass `--build` to rebuild the frontend first:
+Pass `--build` to rebuild the frontend before launching:
 
 ```bash
 python run_local.py --build
 ```
 
-Open `http://127.0.0.1:8000` (landing page), `/login`, `/signup`, `/app`, `/design-system`, and `/api/health`.
-
-### Optional local PostgreSQL
+Optional local PostgreSQL:
 
 ```bash
 docker compose up -d
 ```
 
-Copy `.env.example` to `.env` and uncomment `DATABASE_URL`. Without `DATABASE_URL`, local dev uses SQLite under `DATA_DIR/payparakh.db`.
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `PORT` | No (`8000`) | Listening port (set by Embarko) |
+| `DATA_DIR` | No (`./data`) | Persistent directory for SQLite dev DB / key fallback |
+| `DATABASE_URL` | Prod | PostgreSQL URL (auto-converted to `postgresql+asyncpg://`, SSL preserved, pool `<= 3`) |
+| `APP_ENV` | No (`development`) | Set to `production` on live deploy |
+| `SECRET_ENCRYPTION_KEY` | Prod | Key for Fernet encryption of project secrets at rest |
+| `COOKIE_SECURE` | No | Overrides cookie `Secure` flag (`true` automatically on HTTPS/prod) |
+| `ALLOW_LOCAL_TARGETS` | No (`false`) | Set `true` only to test localhost webhook URLs in local dev |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables Google login button when both are set |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRO_PRICE_ID` | No | Enables Stripe test-mode billing checkout, portal, and webhook |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | No | Enables streaming AI webhook assistant |
 
 ## Tests, lint, and migrations
 
@@ -63,11 +88,3 @@ python -m pytest -q
 ruff check backend tests main.py run_local.py alembic
 alembic upgrade head
 ```
-
-## Deploy to Embarko
-
-- No Dockerfile. `embarko.json` declares `"database": "postgres"`.
-- `main.py` reads `PORT` and binds `0.0.0.0:$PORT`.
-- Set `SECRET_ENCRYPTION_KEY` in Embarko env vars for production secret encryption.
-- Persistent files go under `DATA_DIR`.
-- Rebuild `backend/static/` (`npm --prefix frontend run build`) before deploying.

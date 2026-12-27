@@ -178,14 +178,22 @@ async def test_chat_fallback_secret_scrubbing_and_anon_limit(
         AsyncClient(transport=transport, base_url="http://testserver") as user_client,
         AsyncClient(transport=transport, base_url="http://testserver") as anon_client,
     ):
-        user_id, _ = await _signup(user_client, "chat@example.com")
+        user_id, csrf = await _signup(user_client, "chat@example.com")
 
         # Unconfigured LLM gives clean SSE error fallback; secrets redacted in stored history
         secret_msg = "Help debug whsec_never_store_this_secret please"
-        r = await user_client.post("/api/chat/stream", json={"message": secret_msg})
+        r = await user_client.post(
+            "/api/chat/stream",
+            headers={"X-CSRF-Token": csrf},
+            json={"message": secret_msg},
+        )
         assert r.status_code == 200
         assert "event: error" in r.text
         assert "LLM_API_KEY" in r.text
+
+        # Missing CSRF on authenticated chat history clear is rejected
+        bad_clear = await user_client.delete("/api/chat/history")
+        assert bad_clear.status_code == 403
 
         factory = get_session_factory()
         async with factory() as session:
