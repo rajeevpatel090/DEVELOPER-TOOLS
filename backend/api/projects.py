@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.billing_limits import enforce_project_quota
 from backend.config import get_settings
 from backend.db.models import Project
 from backend.db.session import get_db
@@ -223,6 +224,7 @@ async def create_project(
     db: AsyncSession = Depends(get_db),
 ) -> ProjectOut:
     settings = get_settings()
+    await enforce_project_quota(db, auth.user)
     reject_live_stripe_key(payload.webhook_secret, "webhook secret")
     reject_live_stripe_key(payload.check_token, "check token")
     reject_live_stripe_key(payload.name, "project name")

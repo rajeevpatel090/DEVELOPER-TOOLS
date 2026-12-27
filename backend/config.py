@@ -104,9 +104,22 @@ class Settings(BaseSettings):
     google_client_secret: str | None = Field(default=None)
     google_redirect_uri: str | None = Field(default=None)
 
+    # Billing (Stripe test mode only) — M5
+    stripe_secret_key: str | None = Field(default=None)
+    stripe_webhook_secret: str | None = Field(default=None)
+    stripe_pro_price_id: str | None = Field(default=None)
+    app_base_url: str = Field(default="http://localhost:8000")
+
+    # AI chat assistant — M5
     llm_provider: str | None = Field(default=None)
     llm_api_key: str | None = Field(default=None)
     llm_model: str | None = Field(default=None)
+    llm_base_url: str = Field(default="https://api.openai.com/v1")
+    llm_timeout_seconds: float = Field(default=25.0, ge=3.0, le=60.0)
+    chat_max_message_chars: int = Field(default=1200, ge=100, le=4000)
+    chat_max_history_messages: int = Field(default=12, ge=2, le=40)
+    chat_rate_limit_user_per_hour: int = Field(default=30, ge=1, le=200)
+    chat_rate_limit_anon_per_hour: int = Field(default=8, ge=1, le=100)
 
     @property
     def resolved_data_dir(self) -> Path:

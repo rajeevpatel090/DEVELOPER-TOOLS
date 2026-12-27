@@ -14,7 +14,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.api import auth, demo_shop, health, projects, runs, share
+from backend.api import auth, billing, chat, demo_shop, health, projects, runs, share
 from backend.chaos.runner import mark_interrupted_runs_on_startup, shutdown_chaos_tasks
 from backend.config import get_settings
 from backend.db import models as _models  # noqa: F401
@@ -101,6 +101,8 @@ def create_app() -> FastAPI:
     app.include_router(demo_shop.router)
     app.include_router(runs.router)
     app.include_router(share.router)
+    app.include_router(billing.router)
+    app.include_router(chat.router)
 
     assets_dir = STATIC_DIR / "assets"
     if assets_dir.is_dir():

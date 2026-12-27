@@ -87,6 +87,12 @@ const router = createRouter({
           component: () => import('@/views/DemoShopView.vue'),
           meta: { title: 'Demo shop', requiresAuth: true },
         },
+        {
+          path: 'billing',
+          name: 'billing',
+          component: () => import('@/views/BillingView.vue'),
+          meta: { title: 'Billing', requiresAuth: true },
+        },
       ],
     },
     {

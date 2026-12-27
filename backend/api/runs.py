@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.billing_limits import enforce_run_quota
 from backend.chaos.demo_service import ensure_demo_project_for_user
 from backend.chaos.runner import start_chaos_run
 from backend.chaos.scenarios import SCENARIOS
@@ -357,6 +358,7 @@ async def create_run(
     )
     if project is None:
         raise AppError(code="not_found", message="Project not found.", status_code=404)
+    await enforce_run_quota(db, auth.user, project)
 
     run = await start_chaos_run(
         request.app,

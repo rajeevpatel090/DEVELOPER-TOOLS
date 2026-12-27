@@ -202,4 +202,10 @@ export const api = {
   getSharedReport(token: string): Promise<SharedReport> {
     return request<SharedReport>(`/api/share/${encodeURIComponent(token)}`)
   },
+  startBillingCheckout(): Promise<{ checkout_url: string }> {
+    return request('/api/billing/checkout', { method: 'POST' })
+  },
+  openBillingPortal(): Promise<{ portal_url: string }> {
+    return request('/api/billing/portal', { method: 'POST' })
+  },
 }
